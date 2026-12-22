@@ -119,7 +119,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-white text-slate-900 [height:100dvh] dark:bg-[#0F172A] dark:text-slate-100">
+    <div className="flex h-screen w-full flex-col overflow-x-hidden bg-white text-slate-900 [height:100dvh] dark:bg-[#0F172A] dark:text-slate-100">
       <Toolbar
         autoRun={autoRun}
         dark={dark}
@@ -143,7 +143,7 @@ export default function App() {
       </nav>
 
       <main ref={main} className="flex min-h-0 flex-1" style={{ '--split': `${split}%` }}>
-        <div className={`min-w-0 lg:block lg:w-[var(--split)] lg:flex-none ${view === 'editor' ? 'flex-1' : 'hidden'}`}>
+        <div className={`min-w-0 overflow-hidden lg:block lg:w-[var(--split)] lg:flex-none ${view === 'editor' ? 'flex-1' : 'hidden'}`}>
           <EditorPanel code={code} dark={dark} onChange={(k, v) => setCode((c) => ({ ...c, [k]: v }))} />
         </div>
         <div role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel" aria-valuenow={Math.round(split)} tabIndex={0}
