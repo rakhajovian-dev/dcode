@@ -1,0 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.cm-theme, .cm-theme-light, .cm-editor { height: 100%; }
+.cm-editor { font-size: 14px; }
+button:focus-visible, [role='separator']:focus-visible { outline: 2px solid #3B82F6; outline-offset: -2px; }
