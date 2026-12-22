@@ -1,4 +1,4 @@
-import { Play, Share2, Download, RotateCcw, Sun, Moon, Zap, ZapOff } from 'lucide-react'
+import { BookOpen, Download, Play, RotateCcw, Share2, Sun, Moon, Zap, ZapOff } from 'lucide-react'
 
 function Button({ icon: Icon, label, primary, pressed, ...props }) {
   const tone = primary
@@ -15,13 +15,51 @@ function Button({ icon: Icon, label, primary, pressed, ...props }) {
   )
 }
 
-export default function Toolbar({ autoRun, dark, onRun, onAuto, onShare, onDownload, onReset, onTheme }) {
+export default function Toolbar({
+  autoRun,
+  dark,
+  templates = [],
+  activeTemplateId = '',
+  onSelectTemplate,
+  onOpenLibrary,
+  onRun,
+  onAuto,
+  onShare,
+  onDownload,
+  onReset,
+  onTheme,
+}) {
   return (
     <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
-      <h1 className="font-mono text-lg font-bold"><span className="text-blue-500">&lt;/&gt;</span> Dcode</h1>
+      <h1 className="font-mono text-lg font-bold">
+        <span className="text-blue-500">&lt;/&gt;</span> Dcode
+      </h1>
       <div className="flex items-center gap-0.5 sm:gap-1">
+        {templates.length > 0 && (
+          <select
+            aria-label="Pilih template"
+            value={activeTemplateId}
+            onChange={(e) => {
+              const tpl = templates.find((item) => item.id === e.target.value)
+              if (tpl) onSelectTemplate?.(tpl)
+            }}
+            className="mr-1 max-w-[130px] rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:max-w-[180px]"
+          >
+            {templates.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                {tpl.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <Button icon={BookOpen} label="Library" onClick={onOpenLibrary} />
         <Button icon={Play} label="Run" primary onClick={onRun} />
-        <Button icon={autoRun ? Zap : ZapOff} label={`Auto-Run ${autoRun ? 'ON' : 'OFF'}`} pressed={autoRun} onClick={onAuto} />
+        <Button
+          icon={autoRun ? Zap : ZapOff}
+          label={`Auto-Run ${autoRun ? 'ON' : 'OFF'}`}
+          pressed={autoRun}
+          onClick={onAuto}
+        />
         <Button icon={Share2} label="Share" onClick={onShare} />
         <Button icon={Download} label="Download HTML" onClick={onDownload} />
         <Button icon={RotateCcw} label="Reset" onClick={onReset} />

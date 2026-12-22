@@ -3,14 +3,15 @@ import Toolbar from './components/Toolbar'
 import EditorPanel from './components/EditorPanel'
 import PreviewPanel from './components/PreviewPanel'
 import ConsolePanel from './components/ConsolePanel'
+import TemplateLibraryModal from './components/TemplateLibraryModal'
 import Toast from './components/Toast'
 import { decodeCode, downloadHtml, encodeCode, isValidCode } from './utils/codeUtils'
 import { defaultTemplate } from './utils/defaultTemplate'
+import { TEMPLATES } from './utils/templates'
 
 const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => { try { localStorage.setItem(key, value) } catch { /* penyimpanan diblokir/penuh */ } }
 
-// Prioritas: ?code= di URL, lalu localStorage, lalu template
 function loadInitialCode() {
   const shared = new URLSearchParams(location.search).get('code')
   const fromUrl = shared && decodeCode(shared)
@@ -27,6 +28,8 @@ export default function App() {
   const [preview, setPreview] = useState({ code, id: 0 })
   const [autoRun, setAutoRun] = useState(true)
   const [dark, setDark] = useState(() => read('dcode:theme') !== 'light')
+  const [activeTemplateId, setActiveTemplateId] = useState(() => read('dcode:template') || TEMPLATES[0]?.id || '')
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const [logs, setLogs] = useState([])
   const [toast, setToast] = useState('')
   const [view, setView] = useState('editor')
@@ -53,7 +56,6 @@ export default function App() {
     write('dcode:theme', dark ? 'dark' : 'light')
   }, [dark])
 
-  // Bersihkan ?code= agar refresh tidak menimpa editan terbaru
   useEffect(() => {
     const shared = new URLSearchParams(location.search).get('code')
     if (!shared) return
@@ -77,6 +79,17 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [toast])
 
+  const applyTemplate = (tpl) => {
+    if (!tpl) return
+    const nextCode = { html: tpl.html ?? '', css: tpl.css ?? '', js: tpl.js ?? '' }
+    setCode(nextCode)
+    setActiveTemplateId(tpl.id)
+    write('dcode:template', tpl.id)
+    run(nextCode)
+    setLibraryOpen(false)
+    setToast(`Template "${tpl.label}" dimuat.`)
+  }
+
   const share = async () => {
     const url = `${location.origin}${location.pathname}?code=${encodeCode(code)}`
     try {
@@ -89,8 +102,12 @@ export default function App() {
 
   const reset = () => {
     if (!window.confirm('Reset semua kode ke template awal? Kode saat ini akan hilang.')) return
-    setCode(defaultTemplate)
-    run(defaultTemplate)
+    const active = TEMPLATES.find((t) => t.id === activeTemplateId)
+    const fallback = active
+      ? { html: active.html, css: active.css, js: active.js }
+      : defaultTemplate
+    setCode(fallback)
+    run(fallback)
     setToast('Kode dikembalikan ke template awal.')
   }
 
@@ -103,9 +120,20 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col bg-white text-slate-900 [height:100dvh] dark:bg-[#0F172A] dark:text-slate-100">
-      <Toolbar autoRun={autoRun} dark={dark} onRun={() => { run(code); setView('preview') }}
-        onAuto={() => setAutoRun(!autoRun)} onShare={share} onReset={reset} onTheme={() => setDark(!dark)}
-        onDownload={() => { downloadHtml(code); setToast('index.html diunduh.') }} />
+      <Toolbar
+        autoRun={autoRun}
+        dark={dark}
+        templates={TEMPLATES}
+        activeTemplateId={activeTemplateId}
+        onSelectTemplate={applyTemplate}
+        onOpenLibrary={() => setLibraryOpen(true)}
+        onRun={() => { run(code); setView('preview') }}
+        onAuto={() => setAutoRun(!autoRun)}
+        onShare={share}
+        onReset={reset}
+        onTheme={() => setDark(!dark)}
+        onDownload={() => { downloadHtml(code); setToast('index.html diunduh.') }}
+      />
 
       <nav className="grid grid-cols-2 border-b border-slate-200 dark:border-slate-700 lg:hidden">
         {['editor', 'preview'].map((v) => (
@@ -131,6 +159,15 @@ export default function App() {
           <ConsolePanel logs={logs} onClear={() => setLogs([])} />
         </div>
       </main>
+      <TemplateLibraryModal
+        isOpen={libraryOpen}
+        templates={TEMPLATES}
+        activeTemplateId={activeTemplateId}
+        darkMode={dark}
+        onClose={() => setLibraryOpen(false)}
+        onLoadTemplate={applyTemplate}
+        onCopySuccess={setToast}
+      />
       <Toast message={toast} />
     </div>
   )
