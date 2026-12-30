@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Toolbar from './components/Toolbar'
 import EditorPanel from './components/EditorPanel'
 import PreviewPanel from './components/PreviewPanel'
@@ -12,10 +12,18 @@ import { TEMPLATES } from './utils/templates'
 const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => { try { localStorage.setItem(key, value) } catch { /* penyimpanan diblokir/penuh */ } }
 
+const PUBLIC_URL = 'https://rakhajovian-dev.github.io/dcode/'
+// Penanda ini masih ada jika preview sebelumnya tidak pernah selesai (loop tak berujung)
+const RUN_KEY = 'dcode:running'
+const crashed = read(RUN_KEY) === '1'
+const EMPTY = { html: '', css: '', js: '' }
+
+const sameCode = (a, b) => ['html', 'css', 'js'].every((k) => a[k] === b[k])
+// Kode yang belum diubah pengguna aman untuk ditimpa
+const isPristine = (c) => [defaultTemplate, ...TEMPLATES].some((t) => sameCode(c, t))
+const canReplace = (c) => isPristine(c) || window.confirm('Ganti kode kamu saat ini? Perubahanmu akan hilang.')
+
 function loadInitialCode() {
-  const shared = new URLSearchParams(location.search).get('code')
-  const fromUrl = shared && decodeCode(shared)
-  if (fromUrl) return fromUrl
   try {
     const saved = JSON.parse(read('dcode:code'))
     if (isValidCode(saved)) return saved
@@ -25,13 +33,13 @@ function loadInitialCode() {
 
 export default function App() {
   const [code, setCode] = useState(loadInitialCode)
-  const [preview, setPreview] = useState({ code, id: 0 })
-  const [autoRun, setAutoRun] = useState(true)
+  const [preview, setPreview] = useState(() => ({ code: crashed ? EMPTY : code, id: 0 }))
+  const [autoRun, setAutoRun] = useState(!crashed)
   const [dark, setDark] = useState(() => read('dcode:theme') !== 'light')
-  const [activeTemplateId, setActiveTemplateId] = useState(() => read('dcode:template') || TEMPLATES[0]?.id || '')
+  const [activeTemplateId, setActiveTemplateId] = useState(() => read('dcode:template') || '')
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [logs, setLogs] = useState([])
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(crashed ? 'Preview terakhir macet. Auto-Run dimatikan, periksa loop di kodemu.' : '')
   const [view, setView] = useState('editor')
   const [split, setSplit] = useState(50)
   const [dragging, setDragging] = useState(false)
@@ -42,6 +50,10 @@ export default function App() {
     setLogs([])
     setPreview((p) => ({ code: next, id: p.id + 1 }))
   }, [])
+
+  useLayoutEffect(() => {
+    if (preview.code.js || preview.code.html) write(RUN_KEY, '1')
+  }, [preview])
 
   useEffect(() => {
     if (!autoRun || preview.code === code) return
@@ -59,14 +71,21 @@ export default function App() {
   useEffect(() => {
     const shared = new URLSearchParams(location.search).get('code')
     if (!shared) return
-    if (!decodeCode(shared)) setToast('Link tidak valid. Memuat kode tersimpan.')
     history.replaceState(null, '', location.pathname)
+    const incoming = decodeCode(shared)
+    if (!incoming) { setToast('Link tidak valid. Memuat kode tersimpan.'); return }
+    if (sameCode(incoming, code) || !canReplace(code)) return
+    setCode(incoming)
+    setActiveTemplateId('')
+    write('dcode:template', '')
+    run(incoming)
   }, [])
 
   useEffect(() => {
     const onMessage = (e) => {
       if (e.source !== frame.current?.contentWindow || e.data?.source !== 'dcode') return
       const { level, text } = e.data
+      if (level === 'ready') { write(RUN_KEY, ''); return }
       setLogs((l) => [...l.slice(-199), { level, text: String(text).slice(0, 5000) }])
     }
     window.addEventListener('message', onMessage)
@@ -80,7 +99,7 @@ export default function App() {
   }, [toast])
 
   const applyTemplate = (tpl) => {
-    if (!tpl) return
+    if (!tpl || !canReplace(code)) return
     const nextCode = { html: tpl.html ?? '', css: tpl.css ?? '', js: tpl.js ?? '' }
     setCode(nextCode)
     setActiveTemplateId(tpl.id)
@@ -91,7 +110,7 @@ export default function App() {
   }
 
   const share = async () => {
-    const url = `${location.origin}${location.pathname}?code=${encodeCode(code)}`
+    const url = `${PUBLIC_URL}?code=${encodeCode(code)}`
     try {
       await navigator.clipboard.writeText(url)
       setToast('Link berhasil disalin!')

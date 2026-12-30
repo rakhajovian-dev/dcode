@@ -28,6 +28,7 @@ export function generateSrcDoc({ html, css, js }, { withConsole = true } = {}) {
   const safeJs = js.replace(/<\/script/gi, '<\\/script')
   const script = `<script>\ntry {\n${safeJs}\n} catch (err) {\n  console.error(err)\n}\n</script>`
   const head = withConsole ? bridge : ''
+  const ready = withConsole ? `\n<script>parent.postMessage({ source: 'dcode', level: 'ready' }, '*')</script>` : ''
 
   let doc = /<html[\s>]/i.test(html)
     ? html
@@ -36,7 +37,7 @@ export function generateSrcDoc({ html, css, js }, { withConsole = true } = {}) {
   if (!/<head[\s>]/i.test(doc)) doc = doc.replace(/<html[^>]*>/i, (m) => `${m}\n<head></head>`)
   doc = doc.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n${head}`)
   doc = inject(doc, /<\/head>/i, (m) => `${style}\n${m}`, (d) => style + d)
-  return inject(doc, /<\/body>(?![\s\S]*<\/body>)/i, (m) => `${script}\n${m}`, (d) => d + script)
+  return inject(doc, /<\/body>(?![\s\S]*<\/body>)/i, (m) => `${script}${ready}\n${m}`, (d) => d + script + ready)
 }
 
 export const encodeCode = (code) => compressToEncodedURIComponent(JSON.stringify(code))

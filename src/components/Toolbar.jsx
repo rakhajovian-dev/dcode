@@ -60,6 +60,7 @@ export default function Toolbar({
             }}
             className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 md:w-[160px] md:flex-none"
           >
+            <option value="" disabled>Pilih template</option>
             {templates.map((tpl) => (
               <option key={tpl.id} value={tpl.id}>
                 {tpl.label}
